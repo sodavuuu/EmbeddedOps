@@ -1,0 +1,3 @@
+# EmbeddedOps Dashboard uses Python 3 standard library (http.server, json, subprocess)
+# so it runs immediately with zero external dependencies:
+#   python dashboard/app.py

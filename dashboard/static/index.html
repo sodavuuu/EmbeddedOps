@@ -1,0 +1,1167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EMBEDDED OPS — VIRTUAL ECU INTEGRATION</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #0C0C0C;
+      --surface-console: #070707;
+      --border: #262626;
+      --border-strong: #3A3A3A;
+      --text: #FFFFFF;
+      --text-soft: #E5E5E5;
+      --muted: #888888;
+      --muted-dim: #5A5A5A;
+      --rust: #6E3D2D;
+      --rust-hover: #7C4634;
+      --rust-border: #8B5340;
+      --copper: #B56C50;
+      --copper-bright: #C78166;
+      --fail: #D9534F;
+      --warn: #D49A56;
+      --sans: "Archivo", "Helvetica Neue", Helvetica, Arial, sans-serif;
+      --mono: "IBM Plex Mono", Consolas, "Courier New", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      border-radius: 0px;
+    }
+
+    html, body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-weight: 400;
+      line-height: 1.45;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .shell {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 0 28px 40px;
+    }
+
+    /* ------------------------------------------------------------
+       1. ARCHITECTURAL HEADER
+       ------------------------------------------------------------ */
+    .top-header {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 24px;
+      padding: 22px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .monogram {
+      width: 44px;
+      height: 26px;
+      display: block;
+      flex-shrink: 0;
+    }
+
+    .brand-titles {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .brand-name {
+      font-size: 0.92rem;
+      font-weight: 400;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--text);
+    }
+
+    .brand-sub {
+      font-size: 0.68rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding-left: 18px;
+      margin-top: 2px;
+    }
+
+    .header-spec {
+      justify-self: center;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .btn {
+      font-family: var(--sans);
+      font-size: 0.72rem;
+      font-weight: 400;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      padding: 11px 18px;
+      border: 1px solid var(--border-strong);
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-outline {
+      background: #000000;
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+
+    .btn-outline:hover {
+      border-color: var(--text);
+    }
+
+    .btn-solid {
+      background: var(--text);
+      color: #000000;
+      border-color: var(--text);
+    }
+
+    .btn-solid:hover:not(:disabled) {
+      background: var(--rust-hover);
+      border-color: var(--rust-hover);
+      color: var(--text);
+    }
+
+    .btn-solid:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+
+    /* ------------------------------------------------------------
+       2. PIPELINE EXECUTION LOG DRAWER
+       ------------------------------------------------------------ */
+    #pipelineLogModal {
+      display: none;
+      background: #080808;
+      border: 1px solid var(--border);
+      border-top: none;
+      padding: 20px 24px;
+    }
+
+    .drawer-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .btn-micro {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border-strong);
+      font-family: var(--mono);
+      font-size: 0.66rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      cursor: pointer;
+    }
+
+    .btn-micro:hover {
+      color: var(--text);
+      border-color: var(--text);
+    }
+
+    pre.log-out {
+      background: #040404;
+      border: 1px solid var(--border);
+      padding: 16px;
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      color: var(--text-soft);
+      max-height: 260px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      line-height: 1.55;
+    }
+
+    /* ------------------------------------------------------------
+       SWISS TYPOGRAPHIC MOTIFS (OVERLINE DASH, INDEX, DOTS)
+       ------------------------------------------------------------ */
+    .overline-label {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: flex-start;
+      font-size: 0.68rem;
+      font-weight: 400;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .overline-label::before {
+      content: "—";
+      display: block;
+      color: var(--text);
+      line-height: 1;
+      margin-bottom: 5px;
+      font-weight: 400;
+    }
+
+    .overline-label.light-ink {
+      color: rgba(255, 255, 255, 0.72);
+    }
+
+    .overline-label.light-ink::before {
+      color: #FFFFFF;
+    }
+
+    .section-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding: 26px 0 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .page-index {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.14em;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Technical Status Markers (no pill badges) */
+    .status-mark {
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .mark-pass { color: var(--text); }
+    .mark-warn { color: var(--warn); }
+    .mark-fail { color: var(--fail); }
+
+    .sec-tag {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.08em;
+      padding: 2px 7px;
+      border: 1px solid var(--border-strong);
+      color: var(--text-soft);
+      background: #080808;
+    }
+
+    /* ------------------------------------------------------------
+       3. SECTION 01 / 05 — EDITORIAL SPLIT HERO
+       ------------------------------------------------------------ */
+    .hero-split {
+      display: grid;
+      grid-template-columns: 1.65fr 1fr;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .hero-left {
+      display: grid;
+      grid-template-columns: 28px 1fr;
+      gap: 16px;
+      padding: 26px 28px 28px 0;
+      border-right: 1px solid var(--border);
+    }
+
+    .dot-rail {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding: 4px 0 10px;
+      color: var(--muted-dim);
+      font-size: 0.75rem;
+      user-select: none;
+    }
+
+    .hero-left-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 18px;
+    }
+
+    .hero-title {
+      font-size: clamp(1.55rem, 2.5vw, 2.15rem);
+      font-weight: 400;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      line-height: 1.15;
+      color: var(--text);
+      margin-bottom: 24px;
+    }
+
+    .hero-title span {
+      display: block;
+      color: var(--muted);
+      padding-left: 28px;
+      margin-top: 4px;
+      font-size: 0.72em;
+      letter-spacing: 0.08em;
+    }
+
+    /* Module 7 style hairline spec rows */
+    .spec-list {
+      border-top: 1px solid var(--border);
+    }
+
+    .spec-row {
+      display: grid;
+      grid-template-columns: 170px 1fr;
+      align-items: center;
+      gap: 16px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .spec-key {
+      font-size: 0.68rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .spec-val {
+      font-family: var(--mono);
+      font-size: 0.92rem;
+      color: var(--text);
+      text-align: right;
+      word-break: break-all;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sha-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    #shaBox {
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      color: var(--text-soft);
+      text-align: right;
+      word-break: break-all;
+    }
+
+    /* Oxidized Rust / Corten Steel Plate (P 03 Inspiration) */
+    .hero-right-rust {
+      background-color: var(--rust);
+      background-image: radial-gradient(rgba(0, 0, 0, 0.16) 1px, transparent 0);
+      background-size: 4px 4px;
+      padding: 26px 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 360px;
+      position: relative;
+      border-left: 1px solid var(--rust-border);
+    }
+
+    .rust-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+    }
+
+    .rust-unit {
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    .rust-meta {
+      margin-top: 22px;
+      padding-left: 22px;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: rgba(255, 255, 255, 0.88);
+      line-height: 1.7;
+      border-left: 1px solid rgba(255, 255, 255, 0.3);
+    }
+
+    .rust-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      padding-top: 28px;
+      border-top: 1px solid rgba(255, 255, 255, 0.22);
+    }
+
+    .rust-hil-summary {
+      font-family: var(--mono);
+      font-size: 0.84rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #FFFFFF;
+    }
+
+    .rust-hil-caption {
+      font-size: 0.66rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.7);
+      margin-bottom: 4px;
+    }
+
+    .giant-code {
+      font-size: clamp(3.3rem, 4.6vw, 4.5rem);
+      font-weight: 400;
+      line-height: 0.9;
+      letter-spacing: -0.02em;
+      color: #FFFFFF;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+    /* ------------------------------------------------------------
+       TWO-COLUMN ARCHITECTURAL GRIDS (SECTIONS 02, 03, 04)
+       ------------------------------------------------------------ */
+    .grid-split-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .col-panel {
+      padding: 24px 28px 26px 0;
+    }
+
+    .col-panel + .col-panel {
+      padding: 24px 0 26px 28px;
+      border-left: 1px solid var(--border);
+    }
+
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      margin-bottom: 18px;
+      gap: 12px;
+    }
+
+    .panel-title {
+      font-size: 0.76rem;
+      font-weight: 400;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--text);
+    }
+
+    .delta-note {
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      letter-spacing: 0.08em;
+      color: var(--copper-bright);
+    }
+
+    /* Section 02: Memory Footprint */
+    .mem-figure {
+      font-size: clamp(1.75rem, 2.5vw, 2.3rem);
+      font-weight: 400;
+      font-family: var(--mono);
+      letter-spacing: -0.02em;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 3px;
+      background: #1F1F1F;
+      margin: 16px 0 18px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      transition: width 0.35s ease;
+    }
+
+    .mem-breakdown {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      border-top: 1px solid var(--border);
+      border-left: 1px solid var(--border);
+    }
+
+    .mem-cell {
+      padding: 10px 12px;
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      background: #060606;
+    }
+
+    .mem-cell-k {
+      display: block;
+      font-size: 0.65rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .mem-cell-v {
+      display: block;
+      font-family: var(--mono);
+      font-size: 0.86rem;
+      color: var(--text);
+      margin-top: 3px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Section 03: Chart & UART Console */
+    .chart-box {
+      width: 100%;
+      height: 250px;
+      background: #000000;
+      border: 1px solid var(--border);
+      padding: 12px;
+    }
+
+    .legend-inline {
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      display: flex;
+      gap: 14px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 8px;
+      height: 8px;
+      display: inline-block;
+    }
+
+    .uart-console {
+      background: var(--surface-console);
+      border: 1px solid var(--border);
+      padding: 14px 16px;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      height: 250px;
+      overflow-y: auto;
+    }
+
+    .uart-line {
+      display: grid;
+      grid-template-columns: 28px 50px 1fr;
+      gap: 10px;
+      padding: 4px 0;
+      border-bottom: 1px solid #141414;
+      word-break: break-word;
+    }
+
+    .uart-num { color: var(--muted-dim); user-select: none; }
+    .uart-dir-tx { color: var(--copper-bright); }
+    .uart-dir-rx { color: var(--text); }
+    .uart-payload-tx { color: var(--copper-bright); }
+    .uart-payload-rx { color: #EFEFEF; }
+
+    /* Section 04 & 05: Technical Tables */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+
+    th, td {
+      padding: 11px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    th {
+      font-size: 0.66rem;
+      font-weight: 400;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+    }
+
+    td.mono {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    tbody tr:hover {
+      background: var(--surface);
+    }
+
+    .sym-bar-track {
+      width: 100%;
+      height: 2px;
+      background: #1B1B1B;
+      margin-top: 5px;
+    }
+
+    .sym-bar-fill {
+      height: 100%;
+      background: var(--copper);
+    }
+
+    .archive-section {
+      padding: 0 0 28px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* Footer */
+    .tech-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 18px 0;
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    @media (max-width: 980px) {
+      .top-header { grid-template-columns: 1fr; gap: 14px; }
+      .header-spec { justify-self: start; }
+      .hero-split { grid-template-columns: 1fr; }
+      .hero-left { border-right: none; padding-right: 0; border-bottom: 1px solid var(--border); }
+      .hero-right-rust { border-left: none; min-height: 260px; }
+      .grid-split-2 { grid-template-columns: 1fr; }
+      .col-panel { padding: 22px 0; }
+      .col-panel + .col-panel { padding: 22px 0; border-left: none; border-top: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- HEADER -->
+    <header class="top-header">
+      <div class="brand-lockup">
+        <!-- Custom Mechanical Monogram SVG (Vision Mechanical inspired moving bars) -->
+        <svg class="monogram" viewBox="0 0 68 38" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="EmbeddedOps Monogram">
+          <rect x="0" y="2" width="6" height="34" fill="#FFFFFF" />
+          <polygon points="10,2 17,2 30,36 23,36" fill="#FFFFFF" />
+          <polygon points="36,2 43,2 30,36 23,36" fill="#B56C50" />
+          <rect x="47" y="2" width="6" height="34" fill="#FFFFFF" />
+          <rect x="57" y="2" width="11" height="5" fill="#6E3D2D" />
+          <rect x="57" y="16" width="8" height="5" fill="#FFFFFF" />
+          <rect x="57" y="31" width="11" height="5" fill="#FFFFFF" />
+        </svg>
+        <div class="brand-titles">
+          <div class="brand-name">EMBEDDED OPS</div>
+          <div class="brand-sub">VIRTUAL ECU INTEGRATION</div>
+        </div>
+      </div>
+
+      <div class="header-spec">
+        <span>TARGET LM3S6965/M3</span>
+        <span>//</span>
+        <span>SYSTEM 01—05</span>
+      </div>
+
+      <div class="header-actions">
+        <a id="downloadBtn" href="/api/artifact" class="btn btn-outline">DOWNLOAD .BIN ↓</a>
+        <button id="triggerBtn" class="btn btn-solid" onclick="triggerPipeline()">RUN INTEGRATION →</button>
+      </div>
+    </header>
+
+    <!-- PIPELINE LOG DRAWER -->
+    <div id="pipelineLogModal">
+      <div class="drawer-head">
+        <span class="overline-label">PIPELINE EXECUTION STDOUT</span>
+        <button class="btn-micro" onclick="document.getElementById('pipelineLogModal').style.display='none'">× CLOSE</button>
+      </div>
+      <pre id="pipelineLogContent" class="log-out"></pre>
+    </div>
+
+    <!-- SECTION 01 / 05: EDITORIAL SPLIT HERO -->
+    <section class="hero-split">
+      <div class="hero-left">
+        <div class="dot-rail" aria-hidden="true">
+          <span>•</span><span>•</span><span>•</span><span>•</span><span>•</span>
+        </div>
+        <div>
+          <div class="hero-left-top">
+            <span class="overline-label">01 / SYSTEM SPECIFICATION</span>
+            <span class="page-index">01 / 05</span>
+          </div>
+
+          <h1 class="hero-title">
+            VIRTUAL ECU INTEGRATION
+            <span>QUALITY GATE &amp; HIL MONITOR</span>
+          </h1>
+
+          <div class="spec-list">
+            <div class="spec-row">
+              <span class="spec-key">OVERALL STATUS</span>
+              <span class="spec-val"><span id="headerStatusBadge" class="status-mark mark-pass">■ LOADING</span></span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">BUILD MODE</span>
+              <span id="buildModeBadge" class="spec-val">-</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">TARGET MCU</span>
+              <span class="spec-val">ARM CORTEX-M3 / LM3S6965</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">HIL ENGINE</span>
+              <span id="hilModeBadge" class="spec-val">-</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">ARTIFACT SHA-256</span>
+              <div class="sha-wrap">
+                <span id="shaBox">-</span>
+                <button id="copyShaBtn" class="btn-micro" type="button" onclick="copySha()">COPY</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="hero-right-rust">
+        <div>
+          <div class="rust-top">
+            <span class="overline-label light-ink">ACTIVE RELEASE</span>
+            <span id="unitBuildLabel" class="rust-unit">UNIT B—00</span>
+          </div>
+          <div id="buildMetaSub" class="rust-meta">WAITING FOR INTEGRATION RUN...</div>
+        </div>
+
+        <div class="rust-bottom">
+          <div>
+            <div class="rust-hil-caption">VERIFICATION</div>
+            <div id="hilVal" class="rust-hil-summary">- / - HIL</div>
+          </div>
+          <div id="buildNumVal" class="giant-code">B—00</div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- SECTION 02 / 05: MEMORY FOOTPRINT ARCHITECTURE -->
+    <div class="section-bar">
+      <span class="overline-label">02 / MEMORY FOOTPRINT ARCHITECTURE</span>
+      <span class="page-index">02 / 05</span>
+    </div>
+    <section class="grid-split-2">
+      <div class="col-panel">
+        <div class="panel-head">
+          <h2 class="panel-title">FLASH — 256 KB MAX</h2>
+          <span id="flashDelta" class="delta-note">+0 B</span>
+        </div>
+        <div id="flashVal" class="mem-figure">-</div>
+        <div class="progress-track">
+          <div id="flashBar" class="progress-fill" style="width: 0%; background: #FFFFFF;"></div>
+        </div>
+        <div id="flashBreakdown" class="mem-breakdown"></div>
+      </div>
+
+      <div class="col-panel">
+        <div class="panel-head">
+          <h2 class="panel-title">SRAM — 64 KB MAX</h2>
+          <span id="ramDelta" class="delta-note">+0 B</span>
+        </div>
+        <div id="ramVal" class="mem-figure">-</div>
+        <div class="progress-track">
+          <div id="ramBar" class="progress-fill" style="width: 0%; background: var(--copper);"></div>
+        </div>
+        <div id="ramBreakdown" class="mem-breakdown"></div>
+      </div>
+    </section>
+
+    <!-- SECTION 03 / 05: TELEMETRY & SERIAL BUS -->
+    <div class="section-bar">
+      <span class="overline-label">03 / TELEMETRY &amp; SERIAL BUS</span>
+      <span class="page-index">03 / 05</span>
+    </div>
+    <section class="grid-split-2">
+      <div class="col-panel">
+        <div class="panel-head">
+          <h2 class="panel-title">FOOTPRINT TREND — BYTES</h2>
+          <div class="legend-inline">
+            <span class="legend-item"><span class="swatch" style="background:#FFFFFF;"></span>FLASH</span>
+            <span class="legend-item"><span class="swatch" style="background:var(--copper);"></span>SRAM</span>
+          </div>
+        </div>
+        <div id="trendChart" class="chart-box"></div>
+      </div>
+
+      <div class="col-panel">
+        <div class="panel-head">
+          <h2 class="panel-title">UART0 SERIAL TRANSCRIPT</h2>
+          <span id="hilDuration" class="delta-note">-</span>
+        </div>
+        <div id="uartConsole" class="uart-console"></div>
+      </div>
+    </section>
+
+    <!-- SECTION 04 / 05: VERIFICATION & LINKER MAP -->
+    <div class="section-bar">
+      <span class="overline-label">04 / VERIFICATION &amp; LINKER MAP</span>
+      <span class="page-index">04 / 05</span>
+    </div>
+    <section class="grid-split-2">
+      <div class="col-panel">
+        <div class="panel-head">
+          <h2 class="panel-title">VIRTUAL HIL TEST MATRIX</h2>
+          <span class="page-index">LM3S6965EVB</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>SCENARIO</th>
+                <th>LATENCY</th>
+                <th>STATUS</th>
+              </tr>
+            </thead>
+            <tbody id="testMatrixBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="col-panel">
+        <div class="panel-head">
+          <h2 class="panel-title">TOP LINKER .MAP SYMBOLS</h2>
+          <span class="page-index">BYTES</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>SYMBOL</th>
+                <th>SECTION</th>
+                <th>SIZE</th>
+                <th>OBJECT</th>
+              </tr>
+            </thead>
+            <tbody id="symbolsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 05 / 05: INTEGRATION BUILD ARCHIVE -->
+    <section class="archive-section">
+      <div class="section-bar">
+        <span class="overline-label">05 / INTEGRATION BUILD ARCHIVE</span>
+        <span class="page-index">05 / 05</span>
+      </div>
+      <div class="table-wrap" style="margin-top: 14px;">
+        <table>
+          <thead>
+            <tr>
+              <th>UNIT</th>
+              <th>GIT</th>
+              <th>FLASH</th>
+              <th>SRAM</th>
+              <th>MEMORY GATE</th>
+              <th>HIL TESTS</th>
+              <th>EXECUTION MODE</th>
+              <th>STATUS</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="tech-footer">
+      <span>EMBEDDEDOPS // LM3S6965EVB CORTEX-M3</span>
+      <span>PANTONE BLACK 6C · SWISS INDUSTRIAL TELEMETRY UI</span>
+    </footer>
+  </div>
+
+  <script>
+    let latestShaValue = "";
+
+    function formatBuildCode(num) {
+      const n = Number(num);
+      if (!Number.isFinite(n) || n <= 0) return "B—00";
+      return "B—" + String(n).padStart(2, "0");
+    }
+
+    function statusMark(status) {
+      const s = String(status || "").toUpperCase();
+      if (s === "PASS") return { cls: "status-mark mark-pass", text: "■ PASS" };
+      if (s === "WARN" || s === "PENDING") return { cls: "status-mark mark-warn", text: "▲ " + s };
+      return { cls: "status-mark mark-fail", text: "■ " + (s || "FAIL") };
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function copySha() {
+      if (!latestShaValue || latestShaValue === "N/A") return;
+      const btn = document.getElementById("copyShaBtn");
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(latestShaValue).then(() => {
+          btn.textContent = "COPIED";
+          setTimeout(() => { btn.textContent = "COPY"; }, 1400);
+        });
+      }
+    }
+
+    function renderTrendChart(history) {
+      const box = document.getElementById("trendChart");
+      if (!history || history.length === 0) {
+        box.innerHTML = '<div style="color:#7A7A7A;padding:86px 0;text-align:center;font-family:var(--mono);font-size:0.75rem;letter-spacing:0.12em;">NO BUILD TELEMETRY RECORDED.</div>';
+        return;
+      }
+
+      const w = 560, h = 220, padL = 52, padR = 20, padT = 18, padB = 30;
+      const pts = history.slice(-12);
+      const maxVal = Math.max(
+        ...pts.map(p => Math.max(p.flash_used_bytes || 0, p.ram_used_bytes || 0)),
+        1024
+      ) * 1.15;
+
+      const xPos = i => pts.length === 1 ? (w - padL - padR) / 2 + padL : padL + (i / (pts.length - 1)) * (w - padL - padR);
+      const yPos = v => h - padB - (v / maxVal) * (h - padT - padB);
+
+      const flashLine = pts.map((p, i) => `${xPos(i).toFixed(1)},${yPos(p.flash_used_bytes).toFixed(1)}`).join(" ");
+      const ramLine = pts.map((p, i) => `${xPos(i).toFixed(1)},${yPos(p.ram_used_bytes).toFixed(1)}`).join(" ");
+
+      let svg = `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%">`;
+      for (let g = 0; g <= 3; g++) {
+        const y = padT + (g / 3) * (h - padT - padB);
+        const val = Math.round(maxVal * (1 - g / 3));
+        svg += `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="#202020" stroke-width="1"/>`;
+        svg += `<text x="4" y="${y + 3}" fill="#7A7A7A" font-size="9.5" font-family="IBM Plex Mono, monospace">${val}B</text>`;
+      }
+
+      if (pts.length > 1) {
+        svg += `<polyline fill="none" stroke="#FFFFFF" stroke-width="1.75" points="${flashLine}"/>`;
+        svg += `<polyline fill="none" stroke="#B56C50" stroke-width="1.75" points="${ramLine}"/>`;
+      }
+
+      pts.forEach((p, i) => {
+        const cx = xPos(i);
+        const fy = yPos(p.flash_used_bytes);
+        const ry = yPos(p.ram_used_bytes);
+        svg += `<rect x="${(cx - 2.5).toFixed(1)}" y="${(fy - 2.5).toFixed(1)}" width="5" height="5" fill="#FFFFFF"/>`;
+        svg += `<rect x="${(cx - 2.5).toFixed(1)}" y="${(ry - 2.5).toFixed(1)}" width="5" height="5" fill="#B56C50"/>`;
+        svg += `<text x="${cx.toFixed(1)}" y="${h - 8}" text-anchor="middle" fill="#888888" font-size="9.5" font-family="IBM Plex Mono, monospace">${formatBuildCode(p.build_number)}</text>`;
+      });
+
+      svg += "</svg>";
+      box.innerHTML = svg;
+    }
+
+    function renderOverview(data) {
+      const mem = data.memory_metrics;
+      const hil = data.test_report;
+      const hist = data.build_history || [];
+      const latest = hist.length ? hist[hist.length - 1] : null;
+
+      const overall = latest ? latest.overall_status : (mem && hil ? "PASS" : "PENDING");
+      const overallMark = statusMark(overall);
+      const headerBadge = document.getElementById("headerStatusBadge");
+      headerBadge.textContent = overallMark.text;
+      headerBadge.className = overallMark.cls;
+
+      if (latest) {
+        const bCode = formatBuildCode(latest.build_number);
+        document.getElementById("buildNumVal").textContent = bCode;
+        document.getElementById("unitBuildLabel").textContent = "UNIT " + bCode;
+        document.getElementById("buildModeBadge").textContent = latest.build_mode || "LOCAL";
+        document.getElementById("buildMetaSub").innerHTML =
+          `BRANCH: ${escapeHtml(latest.git_branch || "local")}<br/>` +
+          `COMMIT: ${escapeHtml(latest.git_commit || "-")}<br/>` +
+          `DURATION: ${latest.duration_sec || 0}S`;
+
+        latestShaValue = latest.sha256 || "N/A";
+        document.getElementById("shaBox").textContent = latestShaValue;
+      }
+
+      const dlBtn = document.getElementById("downloadBtn");
+      dlBtn.style.display = data.artifact_available ? "inline-flex" : "none";
+
+      if (mem) {
+        document.getElementById("flashVal").textContent =
+          `${Number(mem.flash.used_bytes).toLocaleString()} B (${mem.flash.used_percent}%)`;
+        document.getElementById("flashBar").style.width =
+          `${Math.min(100, Math.max(1, mem.flash.used_percent))}%`;
+        const fd = mem.delta ? mem.delta.flash_delta_bytes : 0;
+        document.getElementById("flashDelta").textContent = `DELTA ${fd >= 0 ? "+" : ""}${fd} B`;
+        document.getElementById("flashBreakdown").innerHTML =
+          `<div class="mem-cell"><span class="mem-cell-k">.ISR_VECTOR</span><span class="mem-cell-v">${mem.sections.isr_vector_bytes} B</span></div>` +
+          `<div class="mem-cell"><span class="mem-cell-k">.TEXT</span><span class="mem-cell-v">${mem.sections.text_code_bytes} B</span></div>` +
+          `<div class="mem-cell"><span class="mem-cell-k">.RODATA</span><span class="mem-cell-v">${mem.sections.rodata_bytes} B</span></div>` +
+          `<div class="mem-cell"><span class="mem-cell-k">.DATA</span><span class="mem-cell-v">${mem.sections.data_bytes} B</span></div>`;
+
+        document.getElementById("ramVal").textContent =
+          `${Number(mem.ram.used_bytes).toLocaleString()} B (${mem.ram.used_percent}%)`;
+        document.getElementById("ramBar").style.width =
+          `${Math.min(100, Math.max(1, mem.ram.used_percent))}%`;
+        const rd = mem.delta ? mem.delta.ram_delta_bytes : 0;
+        document.getElementById("ramDelta").textContent = `DELTA ${rd >= 0 ? "+" : ""}${rd} B`;
+        document.getElementById("ramBreakdown").innerHTML =
+          `<div class="mem-cell"><span class="mem-cell-k">.DATA</span><span class="mem-cell-v">${mem.sections.data_bytes} B</span></div>` +
+          `<div class="mem-cell"><span class="mem-cell-k">.BSS</span><span class="mem-cell-v">${mem.sections.bss_bytes} B</span></div>` +
+          `<div class="mem-cell"><span class="mem-cell-k">FREE SRAM</span><span class="mem-cell-v">${Number(mem.ram.free_bytes).toLocaleString()} B</span></div>`;
+
+        const topSyms = (mem.top_symbols || []).slice(0, 10);
+        const maxSymSize = Math.max(...topSyms.map(s => s.size_bytes || 0), 1);
+        document.getElementById("symbolsBody").innerHTML = topSyms.map(s => {
+          const pct = Math.max(4, Math.round((s.size_bytes / maxSymSize) * 100));
+          return `
+            <tr>
+              <td class="mono">
+                ${escapeHtml(s.symbol)}
+                <div class="sym-bar-track"><div class="sym-bar-fill" style="width:${pct}%"></div></div>
+              </td>
+              <td class="mono"><span class="sec-tag">${escapeHtml(s.parent)}</span></td>
+              <td class="mono">${s.size_bytes} B</td>
+              <td class="mono" style="color:var(--muted)">${escapeHtml(s.object)}</td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      if (hil) {
+        document.getElementById("hilVal").textContent = `${hil.passed_tests} / ${hil.total_tests} HIL PASS`;
+        document.getElementById("hilModeBadge").textContent = hil.execution_mode;
+        document.getElementById("hilDuration").textContent = `CYCLE ${hil.duration_ms} MS`;
+
+        document.getElementById("uartConsole").innerHTML = (hil.uart_console_log || []).map((entry, idx) => {
+          const isTx = entry.direction === "TX";
+          const lineNum = String(idx + 1).padStart(2, "0");
+          const dirLabel = isTx ? "TX →" : "RX ←";
+          const dirCls = isTx ? "uart-dir-tx" : "uart-dir-rx";
+          const payloadCls = isTx ? "uart-payload-tx" : "uart-payload-rx";
+          return `
+            <div class="uart-line">
+              <span class="uart-num">${lineNum}</span>
+              <span class="${dirCls}">${dirLabel}</span>
+              <span class="${payloadCls}">${escapeHtml(entry.line)}</span>
+            </div>
+          `;
+        }).join("");
+
+        document.getElementById("testMatrixBody").innerHTML = (hil.test_cases || []).map(tc => {
+          const m = statusMark(tc.status);
+          return `
+            <tr>
+              <td class="mono">${escapeHtml(tc.id)}</td>
+              <td>${escapeHtml(tc.name)}</td>
+              <td class="mono">${tc.duration_ms} ms</td>
+              <td><span class="${m.cls}">${escapeHtml(m.text)}</span></td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      renderTrendChart(hist);
+
+      document.getElementById("historyBody").innerHTML = [...hist].reverse().map(b => {
+        const gateM = statusMark(b.quality_gate);
+        const ovM = statusMark(b.overall_status || "PASS");
+        return `
+          <tr>
+            <td class="mono">${formatBuildCode(b.build_number)}</td>
+            <td class="mono">${escapeHtml(b.git_branch || "-")}:${escapeHtml(b.git_commit || "-")}</td>
+            <td class="mono">${b.flash_used_bytes} B (${b.flash_percent}%)</td>
+            <td class="mono">${b.ram_used_bytes} B (${b.ram_percent}%)</td>
+            <td><span class="${gateM.cls}">${escapeHtml(gateM.text)}</span></td>
+            <td class="mono">${b.passed_tests || 0}/${b.total_tests || 0} (${escapeHtml(b.test_status)})</td>
+            <td class="mono">${escapeHtml(b.execution_mode || "-")}</td>
+            <td><span class="${ovM.cls}">${escapeHtml(ovM.text)}</span></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function loadOverview() {
+      try {
+        const res = await fetch("/api/overview");
+        const data = await res.json();
+        renderOverview(data);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function triggerPipeline() {
+      const btn = document.getElementById("triggerBtn");
+      btn.disabled = true;
+      btn.textContent = "RUNNING INTEGRATION...";
+      try {
+        const res = await fetch("/api/trigger", { method: "POST" });
+        const data = await res.json();
+        if (data.trigger_output) {
+          document.getElementById("pipelineLogContent").textContent = data.trigger_output;
+          document.getElementById("pipelineLogModal").style.display = "block";
+        }
+        renderOverview(data);
+      } catch (err) {
+        alert("Pipeline trigger error: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "RUN INTEGRATION →";
+      }
+    }
+
+    loadOverview();
+  </script>
+</body>
+</html>
