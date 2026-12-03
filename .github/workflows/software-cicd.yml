@@ -1,0 +1,66 @@
+name: "Track B - Software CI/CD (Docker + Trivy + GHCR)"
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - "dashboard/**"
+      - "tools/deploy_software.sh"
+      - ".github/workflows/software-cicd.yml"
+  pull_request:
+    branches: [ main ]
+    paths:
+      - "dashboard/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE_NAME: ghcr.io/sodavuuu/embeddedops-dashboard
+
+jobs:
+  software-pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Build Software Dashboard Docker Image
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          docker build -f dashboard/Dockerfile \
+            -t "${IMAGE_NAME}:${SHORT_SHA}" \
+            -t "${IMAGE_NAME}:latest" .
+
+      - name: Container Smoke Test (HTTP 200 Check)
+        run: |
+          docker run -d --name test-web -p 8000:8000 "${IMAGE_NAME}:latest"
+          sleep 2
+          curl -sf http://127.0.0.1:8000/ >/dev/null
+          curl -sf http://127.0.0.1:8000/api/overview
+          docker rm -f test-web
+
+      - name: DevSecOps - Trivy Container Vulnerability Scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: "${{ env.IMAGE_NAME }}:latest"
+          format: "table"
+          severity: "CRITICAL,HIGH"
+          exit-code: "0"
+
+      - name: Login to GitHub Container Registry (GHCR)
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push Software Image to GHCR
+        if: github.event_name != 'pull_request'
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          docker push "${IMAGE_NAME}:${SHORT_SHA}"
+          docker push "${IMAGE_NAME}:latest"

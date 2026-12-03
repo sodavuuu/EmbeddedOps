@@ -1,0 +1,54 @@
+pipeline {
+    agent none
+
+    parameters {
+        choice(
+            name: 'TRACK',
+            choices: ['ALL', 'FIRMWARE_ONLY', 'SOFTWARE_ONLY'],
+            description: 'Select pipeline execution track'
+        )
+    }
+
+    options {
+        timestamps()
+        buildDiscarder(logRotator(numToKeepStr: '10'))
+    }
+
+    stages {
+        stage('Track A - Firmware CI/CD') {
+            when {
+                beforeAgent true
+                expression { return params.TRACK in ['ALL', 'FIRMWARE_ONLY'] }
+            }
+            agent {
+                dockerfile {
+                    filename 'ci/Dockerfile.build-agent'
+                }
+            }
+            steps {
+                sh 'python3 tools/run_integration.py'
+                sh "python3 tools/deploy_firmware.py --version 1.2.${env.BUILD_NUMBER}"
+            }
+            post {
+                always {
+                    junit allowEmptyResults: true, testResults: 'build/junit_report.xml'
+                    archiveArtifacts artifacts: 'firmware/build/firmware.bin, firmware/build/firmware.hex, build/*.json, releases/stable/release_manifest.json',
+                                     fingerprint: true,
+                                     allowEmptyArchive: true
+                }
+            }
+        }
+
+        stage('Track B - Software CD') {
+            when {
+                beforeAgent true
+                expression { return params.TRACK in ['ALL', 'SOFTWARE_ONLY'] }
+            }
+            agent any
+            steps {
+                sh "docker build -f dashboard/Dockerfile -t embeddedops-dashboard:b${env.BUILD_NUMBER} ."
+                sh "chmod +x tools/deploy_software.sh && ./tools/deploy_software.sh embeddedops-dashboard:b${env.BUILD_NUMBER}"
+            }
+        }
+    }
+}
