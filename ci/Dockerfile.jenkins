@@ -1,0 +1,14 @@
+FROM jenkins/jenkins:lts
+
+USER root
+
+# 1. Docker CLI
+COPY --from=docker:cli /usr/local/bin/docker /usr/local/bin/docker
+
+# 2. Cài sẵn bộ plugin cần thiết cho Jenkinsfile
+RUN jenkins-plugin-cli --plugins \
+    workflow-aggregator \
+    docker-workflow \
+    git \
+    junit \
+    timestamper

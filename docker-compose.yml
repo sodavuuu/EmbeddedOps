@@ -1,0 +1,30 @@
+services:
+  jenkins:
+    build:
+      context: .
+      dockerfile: ci/Dockerfile.jenkins
+    container_name: embeddedops-jenkins
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+      - "50000:50000"
+    environment:
+      - JAVA_OPTS=-Xms256m -Xmx512m -XX:MaxMetaspaceSize=256m
+    mem_limit: 1g
+    volumes:
+      - /var/jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: dashboard/Dockerfile
+    container_name: embeddedops-web
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    mem_limit: 256m
+    volumes:
+      - ./build:/app/build
+      - ./firmware/build:/app/firmware/build
+
