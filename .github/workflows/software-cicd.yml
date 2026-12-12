@@ -64,3 +64,14 @@ jobs:
           SHORT_SHA="${GITHUB_SHA::7}"
           docker push "${IMAGE_NAME}:${SHORT_SHA}"
           docker push "${IMAGE_NAME}:latest"
+
+      - name: Trigger Render Auto-Deploy (CD)
+        if: github.event_name != 'pull_request'
+        env:
+          RENDER_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -n "$RENDER_HOOK" ]; then
+            curl -fsSL "$RENDER_HOOK"
+          else
+            echo "RENDER_DEPLOY_HOOK secret not configured; skipping Render trigger."
+          fi
