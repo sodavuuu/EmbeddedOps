@@ -25,8 +25,9 @@ static const uint8_t crc8_table[256] = {
 
 /* Initialized global state -> placed in .data (FLASH LMA -> SRAM VMA) */
 static ecu_state_t g_ecu_state = {
-    .firmware_version_code = 0x010200U,
+    .firmware_version_code = ECU_FW_VERSION_CODE,
     .current_rpm = 800U,
+    .coolant_temp_c = 88U,
     .active_dtc = 0U,
     .dtc_count = 0U,
     .last_crc8 = 0U,
@@ -41,6 +42,7 @@ static uint32_t dtc_log_head;
 void ecu_init(void)
 {
     g_ecu_state.current_rpm = 800U;
+    g_ecu_state.coolant_temp_c = 88U;
     g_ecu_state.active_dtc = 0U;
     g_ecu_state.dtc_count = 0U;
     g_ecu_state.mem_ok = 1U;
@@ -73,6 +75,17 @@ ecu_rpm_status_t ecu_set_rpm(uint32_t rpm)
         g_ecu_state.status = ECU_STATUS_NORMAL;
     }
     return g_ecu_state.status;
+}
+
+int ecu_set_temp(uint32_t temp_c)
+{
+    g_ecu_state.coolant_temp_c = temp_c;
+    return (temp_c > ECU_TEMP_WARN_THRESHOLD_C) ? 1 : 0;
+}
+
+uint8_t ecu_get_dtc_log_crc(void)
+{
+    return ecu_calc_crc8(dtc_log_buffer, ECU_DTC_BUFFER_SIZE);
 }
 
 void ecu_inject_fault(uint16_t dtc_code)
@@ -109,7 +122,7 @@ int ecu_run_self_test(void)
     g_ecu_state.last_crc8 = computed;
 
     /* Verify .data initialization and .bss zero-init integrity */
-    if (g_ecu_state.firmware_version_code != 0x010200U) {
+    if (g_ecu_state.firmware_version_code != ECU_FW_VERSION_CODE) {
         g_ecu_state.mem_ok = 0U;
         return 0;
     }

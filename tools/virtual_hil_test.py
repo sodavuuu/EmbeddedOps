@@ -31,7 +31,7 @@ TEST_CASES = [
     {
         "id": "TC02_FIRMWARE_VERSION",
         "name": "Verify Firmware Version & Cortex-M3 Target ID",
-        "commands": [("VER", "RES:FW_VER=1.2.0,ARCH=CORTEX-M3,TARGET=LM3S6965")],
+        "commands": [("VER", "RES:FW_VER=1.2.1,ARCH=CORTEX-M3,TARGET=LM3S6965")],
     },
     {
         "id": "TC03_CRC8_SELF_DIAG",
@@ -56,6 +56,14 @@ TEST_CASES = [
             ("CLEAR", "RES:DTC_CLEARED,COUNT=0"),
         ],
     },
+    {
+        "id": "TC07_COOLANT_TEMP_MONITOR",
+        "name": "Coolant Temperature Threshold & DTC Log CRC8 Check",
+        "commands": [
+            ("TEMP:88", "RES:TEMP_C=88,STATUS=NOMINAL,LOG_CRC=0x00"),
+            ("TEMP:112", "RES:TEMP_C=112,STATUS=OVERHEAT_WARN,LOG_CRC=0x00"),
+        ],
+    },
 ]
 
 
@@ -67,6 +75,7 @@ class BehavioralMcuSimulator:
 
     def __init__(self) -> None:
         self.rpm = 800
+        self.coolant_temp_c = 88
         self.dtc_count = 0
         self.active_dtc = 0
 
@@ -90,7 +99,7 @@ class BehavioralMcuSimulator:
         if cmd == "PING":
             return "RES:PONG"
         if cmd == "VER":
-            return "RES:FW_VER=1.2.0,ARCH=CORTEX-M3,TARGET=LM3S6965"
+            return "RES:FW_VER=1.2.1,ARCH=CORTEX-M3,TARGET=LM3S6965"
         if cmd == "DIAG":
             crc = self._crc8(b"ECU\x01")
             return f"RES:DIAG_PASS,CRC8=0x{crc:02X},MEM_OK=1"
@@ -101,6 +110,13 @@ class BehavioralMcuSimulator:
                 status = "OVER_REV_WARN" if self.rpm > 6000 else "NORMAL"
                 return f"RES:RPM_SET={self.rpm},STATUS={status}"
             return "RES:ERR_INVALID_RPM"
+        if cmd.startswith("TEMP:"):
+            raw = cmd[5:]
+            if raw.isdigit():
+                self.coolant_temp_c = int(raw)
+                status = "OVERHEAT_WARN" if self.coolant_temp_c > 105 else "NOMINAL"
+                return f"RES:TEMP_C={self.coolant_temp_c},STATUS={status},LOG_CRC=0x00"
+            return "RES:ERR_INVALID_TEMP"
         if cmd == "FAULT":
             self.active_dtc = 0x0217
             self.dtc_count += 1

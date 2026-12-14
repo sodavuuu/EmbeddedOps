@@ -55,7 +55,7 @@ static void handle_command(const char *cmd)
     if (str_eq(cmd, "PING")) {
         uart_puts("RES:PONG\n");
     } else if (str_eq(cmd, "VER")) {
-        uart_puts("RES:FW_VER=1.2.0,ARCH=CORTEX-M3,TARGET=LM3S6965\n");
+        uart_puts("RES:FW_VER=1.2.1,ARCH=CORTEX-M3,TARGET=LM3S6965\n");
     } else if (str_eq(cmd, "DIAG")) {
         int pass = ecu_run_self_test();
         const ecu_state_t *st = ecu_get_state();
@@ -82,6 +82,25 @@ static void handle_command(const char *cmd)
             }
         } else {
             uart_puts("RES:ERR_INVALID_RPM\n");
+        }
+    } else if (str_starts_with(cmd, "TEMP:")) {
+        uint32_t temp_c = 0U;
+        if (parse_uint(cmd + 5, &temp_c)) {
+            int overheat = ecu_set_temp(temp_c);
+            uint8_t log_crc = ecu_get_dtc_log_crc();
+            uart_puts("RES:TEMP_C=");
+            uart_print_uint(temp_c);
+            uart_puts(",STATUS=");
+            if (overheat) {
+                uart_puts("OVERHEAT_WARN");
+            } else {
+                uart_puts("NOMINAL");
+            }
+            uart_puts(",LOG_CRC=");
+            uart_print_hex8(log_crc);
+            uart_puts("\n");
+        } else {
+            uart_puts("RES:ERR_INVALID_TEMP\n");
         }
     } else if (str_eq(cmd, "FAULT")) {
         ecu_inject_fault(ECU_DTC_ENGINE_OVERHEAT);

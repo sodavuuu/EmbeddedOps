@@ -7,7 +7,11 @@ artifact download, and one-click integration pipeline execution.
 """
 
 import argparse
+import base64
+import binascii
+import hmac
 import json
+import os
 import subprocess
 import sys
 import threading
@@ -23,6 +27,7 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 RUNNER_SCRIPT = ROOT_DIR / "tools" / "run_integration.py"
 
 PIPELINE_LOCK = threading.Lock()
+MAX_INGEST_BYTES = 2 * 1024 * 1024  # 2 MB
 
 
 def read_json_safe(path: Path, default):
@@ -86,10 +91,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         parsed = urlparse(self.path)
-        if parsed.path != "/api/trigger":
+        if parsed.path == "/api/trigger":
+            self._handle_trigger()
+        elif parsed.path == "/api/ingest":
+            self._handle_ingest()
+        else:
             self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
-            return
 
+    def _handle_trigger(self) -> None:
         if not PIPELINE_LOCK.acquire(blocking=False):
             self._send_json(
                 {"error": "Integration pipeline is already running"},
@@ -115,6 +124,114 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._send_json({"error": "Pipeline execution timed out"}, HTTPStatus.GATEWAY_TIMEOUT)
         finally:
             PIPELINE_LOCK.release()
+
+    def _handle_ingest(self) -> None:
+        expected_key = os.environ.get("INGEST_API_KEY", "").strip()
+        if not expected_key:
+            self._send_json(
+                {"error": "INGEST_API_KEY is not configured on dashboard server"},
+                HTTPStatus.SERVICE_UNAVAILABLE,
+            )
+            return
+
+        provided_key = self.headers.get("X-API-Key", "").strip()
+        if not provided_key or not hmac.compare_digest(provided_key, expected_key):
+            self._send_json({"error": "Unauthorized: invalid or missing X-API-Key"}, HTTPStatus.UNAUTHORIZED)
+            return
+
+        try:
+            content_len = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            self._send_json({"error": "Invalid Content-Length header"}, HTTPStatus.BAD_REQUEST)
+            return
+
+        if content_len <= 0:
+            self._send_json({"error": "Empty request body"}, HTTPStatus.BAD_REQUEST)
+            return
+        if content_len > MAX_INGEST_BYTES:
+            self._send_json({"error": "Payload exceeds 2 MB limit"}, HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+            return
+
+        raw_body = self.rfile.read(content_len)
+        try:
+            payload = json.loads(raw_body.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            self._send_json({"error": "Malformed JSON payload"}, HTTPStatus.BAD_REQUEST)
+            return
+
+        if not isinstance(payload, dict):
+            self._send_json({"error": "JSON root must be an object"}, HTTPStatus.BAD_REQUEST)
+            return
+
+        mem_metrics = payload.get("memory_metrics")
+        test_report = payload.get("test_report")
+        pipeline_summary = payload.get("pipeline_summary")
+        if not (isinstance(mem_metrics, dict) and isinstance(test_report, dict) and isinstance(pipeline_summary, dict)):
+            self._send_json(
+                {"error": "Payload must include memory_metrics, test_report, and pipeline_summary objects"},
+                HTTPStatus.BAD_REQUEST,
+            )
+            return
+
+        fw_bin_bytes = None
+        fw_b64 = payload.get("firmware_bin_b64")
+        if isinstance(fw_b64, str) and fw_b64:
+            try:
+                fw_bin_bytes = base64.b64decode(fw_b64, validate=True)
+            except (binascii.Error, ValueError):
+                self._send_json({"error": "Invalid base64 firmware_bin_b64"}, HTTPStatus.BAD_REQUEST)
+                return
+
+        with PIPELINE_LOCK:
+            BUILD_DIR.mkdir(parents=True, exist_ok=True)
+            history_path = BUILD_DIR / "build_history.json"
+            history = read_json_safe(history_path, [])
+            if not isinstance(history, list):
+                history = []
+
+            flash_used = int(mem_metrics.get("flash", {}).get("used_bytes", 0))
+            ram_used = int(mem_metrics.get("ram", {}).get("used_bytes", 0))
+            if history:
+                prev = history[-1]
+                flash_delta = flash_used - int(prev.get("flash_used_bytes", flash_used))
+                ram_delta = ram_used - int(prev.get("ram_used_bytes", ram_used))
+            else:
+                flash_delta = 0
+                ram_delta = 0
+
+            mem_metrics["delta"] = {
+                "flash_delta_bytes": flash_delta,
+                "ram_delta_bytes": ram_delta,
+            }
+
+            next_build_num = (int(history[-1].get("build_number", 0)) + 1) if history else 1
+            latest_entry = pipeline_summary.get("latest_build")
+            if not isinstance(latest_entry, dict):
+                latest_entry = {}
+            latest_entry["build_number"] = next_build_num
+            pipeline_summary["latest_build"] = latest_entry
+
+            history.append(latest_entry)
+            history = history[-30:]
+
+            (BUILD_DIR / "memory_metrics.json").write_text(json.dumps(mem_metrics, indent=2), encoding="utf-8")
+            (BUILD_DIR / "test_report.json").write_text(json.dumps(test_report, indent=2), encoding="utf-8")
+            (BUILD_DIR / "pipeline_summary.json").write_text(json.dumps(pipeline_summary, indent=2), encoding="utf-8")
+            history_path.write_text(json.dumps(history, indent=2), encoding="utf-8")
+
+            if fw_bin_bytes is not None:
+                FIRMWARE_BIN.parent.mkdir(parents=True, exist_ok=True)
+                FIRMWARE_BIN.write_bytes(fw_bin_bytes)
+
+        self._send_json(
+            {
+                "status": "ingested",
+                "build_number": next_build_num,
+                "flash_bytes": flash_used,
+                "ram_bytes": ram_used,
+            },
+            HTTPStatus.OK,
+        )
 
 
 def main() -> int:

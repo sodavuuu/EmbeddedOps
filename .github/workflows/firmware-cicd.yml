@@ -10,6 +10,7 @@ on:
       - "tools/memory_analyzer.py"
       - "tools/virtual_hil_test.py"
       - "tools/deploy_firmware.py"
+      - "tools/push_telemetry.py"
       - "ci/Dockerfile.build-agent"
       - ".github/workflows/firmware-cicd.yml"
   pull_request:
@@ -55,6 +56,13 @@ jobs:
             build/test_report.json
             build/junit_report.xml
             releases/stable/release_manifest.json
+
+      - name: Push Real Telemetry to Live Dashboard
+        if: github.event_name != 'pull_request'
+        env:
+          DASHBOARD_URL: ${{ secrets.DASHBOARD_URL }}
+          INGEST_API_KEY: ${{ secrets.DASHBOARD_INGEST_KEY }}
+        run: python3 tools/push_telemetry.py
 
       - name: Publish GitHub Release (on SemVer tag v*)
         if: startsWith(github.ref, 'refs/tags/v')

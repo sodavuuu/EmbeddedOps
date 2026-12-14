@@ -864,7 +864,7 @@
             <ul class="modal-list">
               <li>
                 <strong>Track A — Cập nhật Firmware &amp; Công cụ kiểm thử (firmware/, tools/):</strong>
-                Khi đẩy code C nhúng hoặc script Python lên nhánh <code>main</code>, GitHub Actions tự động biên dịch bằng <code>arm-none-eabi-gcc</code>, kiểm tra ngưỡng Flash/RAM, chạy 6 kịch bản Virtual HIL trên QEMU và xác thực Staging Deploy.
+                Khi đẩy code C nhúng hoặc script Python lên nhánh <code>main</code>, GitHub Actions tự động biên dịch bằng <code>arm-none-eabi-gcc</code>, kiểm tra ngưỡng Flash/RAM, chạy 7 kịch bản Virtual HIL trên QEMU, xác thực Staging Deploy, lưu kết quả lên <strong>GitHub Actions Artifacts / GitHub Releases</strong> và tự động đẩy số liệu Flash/SRAM + <code>firmware.bin</code> thật về Dashboard này qua <code>POST /api/ingest</code>.
                 <code class="modal-code">git add firmware/ tools/
 git commit -m "feat(firmware): cap nhat logic ECU"
 git push origin main</code>
@@ -889,7 +889,7 @@ git push origin main</code>
             <h3 class="modal-sec-title">02 // HƯỚNG DẪN THAO TÁC TRỰC TIẾP TRÊN DASHBOARD</h3>
             <ul class="modal-list">
               <li>
-                <strong>Nút RUN INTEGRATION → :</strong> Kích hoạt chạy pipeline kiểm tra tĩnh C, phân tích file <code>.map</code>, chạy kiểm thử UART và ghi lịch sử build mới; cửa sổ <code>PIPELINE EXECUTION STDOUT</code> sẽ mở ngay bên dưới header để xem log chi tiết.
+                <strong>Nút RUN INTEGRATION → :</strong> Kích hoạt chạy pipeline kiểm tra tĩnh C, phân tích file <code>.map</code>, chạy kiểm thử UART và ghi lịch sử build mới; cửa sổ <code>PIPELINE EXECUTION STDOUT</code> sẽ mở ngay bên dưới header để xem log chi tiết. <em>Lưu ý 2 chế độ:</em> trên môi trường web nhẹ không cài toolchain (Windows / Render), hệ thống chạy chế độ mô phỏng nhanh (<code>BEHAVIORAL_SIMULATOR</code>); còn biên dịch ARM thật (<code>REAL_ARM_GCC_TOOLCHAIN</code>) + giả lập chip thật (<code>QEMU_ARM_CORTEX_M3</code>) được thực thi qua container <code>embeddedops-agent</code> (WSL/Docker), Jenkins hoặc GitHub Actions Track A.
               </li>
               <li>
                 <strong>Nút DOWNLOAD .BIN ↓ &amp; COPY SHA-256 :</strong> Tải trực tiếp file nhị phân <code>firmware.bin</code> của bản build mới nhất và sao chép mã băm SHA-256 để đối chiếu toàn vẹn trước khi nạp thiết bị.
@@ -900,7 +900,7 @@ git push origin main</code>
                   <div class="modal-card"><b>01 / SYSTEM SPEC</b>Trạng thái tổng thể, chế độ toolchain, HIL engine và thẻ Active Release (B—xx).</div>
                   <div class="modal-card"><b>02 / MEMORY GATE</b>Dung lượng chiếm dụng Flash (256 KB) &amp; SRAM (64 KB) theo từng vùng .text/.rodata/.data/.bss.</div>
                   <div class="modal-card"><b>03 / TELEMETRY &amp; UART0</b>Biểu đồ xu hướng bộ nhớ qua các build và log giao tiếp TX/RX thời gian thực với ECU ảo.</div>
-                  <div class="modal-card"><b>04 / HIL &amp; LINKER MAP</b>Ma trận kết quả 6 test case HIL cùng danh sách các symbol chiếm nhiều bộ nhớ nhất.</div>
+                  <div class="modal-card"><b>04 / HIL &amp; LINKER MAP</b>Ma trận kết quả 7 test case HIL cùng danh sách các symbol chiếm nhiều bộ nhớ nhất.</div>
                   <div class="modal-card"><b>05 / BUILD ARCHIVE</b>Bảng lưu lịch sử toàn bộ các lần build trước để tra cứu và đối chiếu hồi quy.</div>
                 </div>
               </li>
