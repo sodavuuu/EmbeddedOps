@@ -82,7 +82,7 @@ class BehavioralMcuSimulator:
 
     def boot_banner(self) -> str:
         time.sleep(0.02)
-        return "[ECU_BOOT] Bosch-Style Virtual ECU Ready (MCU: LM3S6965)"
+        return "[ECU_BOOT] Virtual ECU Ready (MCU: LM3S6965)"
 
     def send_command(self, cmd: str) -> str:
         time.sleep(0.012)

@@ -104,7 +104,7 @@ int main(void)
     uart_init();
     ecu_init();
 
-    uart_puts("[ECU_BOOT] Bosch-Style Virtual ECU Ready (MCU: LM3S6965)\n");
+    uart_puts("[ECU_BOOT] Virtual ECU Ready (MCU: LM3S6965)\n");
 
     while (1) {
         int len = uart_read_line(cmd_buf, CMD_BUF_LEN);

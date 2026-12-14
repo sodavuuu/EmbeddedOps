@@ -70,13 +70,6 @@
       gap: 18px;
     }
 
-    .monogram {
-      width: 44px;
-      height: 26px;
-      display: block;
-      flex-shrink: 0;
-    }
-
     .brand-titles {
       display: flex;
       flex-direction: column;
@@ -677,6 +670,147 @@
       color: var(--muted);
     }
 
+    /* ------------------------------------------------------------
+       INFO MODAL POP-UP (VISION MECHANICAL STYLE)
+       ------------------------------------------------------------ */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: rgba(0, 0, 0, 0.82);
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .modal-backdrop.is-open {
+      display: flex;
+    }
+
+    .modal-panel {
+      width: 100%;
+      max-width: 860px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: #050505;
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+    }
+
+    .modal-head {
+      background: var(--rust);
+      border-bottom: 1px solid var(--rust-border);
+      padding: 18px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .modal-title {
+      font-size: 0.9rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #FFFFFF;
+    }
+
+    .modal-close {
+      background: #000000;
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 6px 12px;
+      cursor: pointer;
+    }
+
+    .modal-close:hover {
+      background: #FFFFFF;
+      color: #000000;
+    }
+
+    .modal-body {
+      padding: 24px;
+      display: grid;
+      gap: 22px;
+    }
+
+    .modal-section {
+      border-top: 1px solid var(--border);
+      padding-top: 16px;
+    }
+
+    .modal-section:first-child {
+      border-top: none;
+      padding-top: 0;
+    }
+
+    .modal-sec-title {
+      font-size: 0.76rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--copper-bright);
+      margin-bottom: 12px;
+    }
+
+    .modal-list {
+      list-style: none;
+      display: grid;
+      gap: 10px;
+      font-size: 0.88rem;
+      color: var(--text-soft);
+    }
+
+    .modal-list li {
+      padding-left: 14px;
+      border-left: 1px solid var(--border-strong);
+    }
+
+    .modal-list strong {
+      color: #FFFFFF;
+      font-weight: 500;
+    }
+
+    .modal-code {
+      display: block;
+      margin-top: 6px;
+      padding: 10px 12px;
+      background: #0C0C0C;
+      border: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      color: #E5E5E5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .modal-grid-5 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .modal-card {
+      background: #0A0A0A;
+      border: 1px solid var(--border);
+      padding: 12px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .modal-card b {
+      display: block;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.1em;
+      color: #FFFFFF;
+      margin-bottom: 4px;
+    }
+
     @media (max-width: 980px) {
       .top-header { grid-template-columns: 1fr; gap: 14px; }
       .header-spec { justify-self: start; }
@@ -694,16 +828,6 @@
     <!-- HEADER -->
     <header class="top-header">
       <div class="brand-lockup">
-        <!-- Custom Mechanical Monogram SVG (Vision Mechanical inspired moving bars) -->
-        <svg class="monogram" viewBox="0 0 68 38" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="EmbeddedOps Monogram">
-          <rect x="0" y="2" width="6" height="34" fill="#FFFFFF" />
-          <polygon points="10,2 17,2 30,36 23,36" fill="#FFFFFF" />
-          <polygon points="36,2 43,2 30,36 23,36" fill="#B56C50" />
-          <rect x="47" y="2" width="6" height="34" fill="#FFFFFF" />
-          <rect x="57" y="2" width="11" height="5" fill="#6E3D2D" />
-          <rect x="57" y="16" width="8" height="5" fill="#FFFFFF" />
-          <rect x="57" y="31" width="11" height="5" fill="#FFFFFF" />
-        </svg>
         <div class="brand-titles">
           <div class="brand-name">EMBEDDED OPS</div>
           <div class="brand-sub">VIRTUAL ECU INTEGRATION</div>
@@ -717,10 +841,74 @@
       </div>
 
       <div class="header-actions">
+        <button id="infoBtn" class="btn btn-outline" type="button" onclick="openInfoModal()">INFO</button>
         <a id="downloadBtn" href="/api/artifact" class="btn btn-outline">DOWNLOAD .BIN ↓</a>
         <button id="triggerBtn" class="btn btn-solid" onclick="triggerPipeline()">RUN INTEGRATION →</button>
       </div>
     </header>
+
+    <!-- INFO GUIDE MODAL (VIETNAMESE) -->
+    <div id="infoModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="infoModalTitle">
+      <div class="modal-panel">
+        <div class="modal-head">
+          <div>
+            <span class="overline-label light-ink">DOCUMENTATION // GUIDE</span>
+            <h2 id="infoModalTitle" class="modal-title">HƯỚNG DẪN SỬ DỤNG EMBEDDED OPS</h2>
+          </div>
+          <button id="closeInfoBtn" class="modal-close" type="button" onclick="closeInfoModal()">× ĐÓNG</button>
+        </div>
+
+        <div class="modal-body">
+          <div class="modal-section">
+            <h3 class="modal-sec-title">01 // HƯỚNG DẪN PUSH CODE LÊN GITHUB (CI/CD DUAL-TRACK)</h3>
+            <ul class="modal-list">
+              <li>
+                <strong>Track A — Cập nhật Firmware &amp; Công cụ kiểm thử (firmware/, tools/):</strong>
+                Khi đẩy code C nhúng hoặc script Python lên nhánh <code>main</code>, GitHub Actions tự động biên dịch bằng <code>arm-none-eabi-gcc</code>, kiểm tra ngưỡng Flash/RAM, chạy 6 kịch bản Virtual HIL trên QEMU và xác thực Staging Deploy.
+                <code class="modal-code">git add firmware/ tools/
+git commit -m "feat(firmware): cap nhat logic ECU"
+git push origin main</code>
+              </li>
+              <li>
+                <strong>Phát hành phiên bản Firmware chính thức (GitHub Release theo SemVer):</strong>
+                Gắn tag bắt đầu bằng <code>v</code> và push tag để tự động đóng gói <code>firmware.bin</code>, <code>firmware.hex</code> và <code>release_manifest.json</code> lên mục Releases.
+                <code class="modal-code">git tag v1.2.1
+git push origin v1.2.1</code>
+              </li>
+              <li>
+                <strong>Track B — Cập nhật Web Dashboard (dashboard/):</strong>
+                Khi sửa giao diện hoặc API trong <code>dashboard/</code> và push lên <code>main</code>, GitHub Actions tự build Docker Image, kiểm tra HTTP 200, quét lỗ hổng CVE bằng Trivy, đẩy Image lên GHCR và kích hoạt Render tự động cập nhật bản Live.
+                <code class="modal-code">git add dashboard/
+git commit -m "ui(dashboard): cap nhat giao dien"
+git push origin main</code>
+              </li>
+            </ul>
+          </div>
+
+          <div class="modal-section">
+            <h3 class="modal-sec-title">02 // HƯỚNG DẪN THAO TÁC TRỰC TIẾP TRÊN DASHBOARD</h3>
+            <ul class="modal-list">
+              <li>
+                <strong>Nút RUN INTEGRATION → :</strong> Kích hoạt chạy pipeline kiểm tra tĩnh C, phân tích file <code>.map</code>, chạy kiểm thử UART và ghi lịch sử build mới; cửa sổ <code>PIPELINE EXECUTION STDOUT</code> sẽ mở ngay bên dưới header để xem log chi tiết.
+              </li>
+              <li>
+                <strong>Nút DOWNLOAD .BIN ↓ &amp; COPY SHA-256 :</strong> Tải trực tiếp file nhị phân <code>firmware.bin</code> của bản build mới nhất và sao chép mã băm SHA-256 để đối chiếu toàn vẹn trước khi nạp thiết bị.
+              </li>
+              <li>
+                <strong>5 phân khu theo dõi (01 — 05):</strong>
+                <div class="modal-grid-5">
+                  <div class="modal-card"><b>01 / SYSTEM SPEC</b>Trạng thái tổng thể, chế độ toolchain, HIL engine và thẻ Active Release (B—xx).</div>
+                  <div class="modal-card"><b>02 / MEMORY GATE</b>Dung lượng chiếm dụng Flash (256 KB) &amp; SRAM (64 KB) theo từng vùng .text/.rodata/.data/.bss.</div>
+                  <div class="modal-card"><b>03 / TELEMETRY &amp; UART0</b>Biểu đồ xu hướng bộ nhớ qua các build và log giao tiếp TX/RX thời gian thực với ECU ảo.</div>
+                  <div class="modal-card"><b>04 / HIL &amp; LINKER MAP</b>Ma trận kết quả 6 test case HIL cùng danh sách các symbol chiếm nhiều bộ nhớ nhất.</div>
+                  <div class="modal-card"><b>05 / BUILD ARCHIVE</b>Bảng lưu lịch sử toàn bộ các lần build trước để tra cứu và đối chiếu hồi quy.</div>
+                </div>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <!-- PIPELINE LOG DRAWER -->
     <div id="pipelineLogModal">
@@ -1160,6 +1348,26 @@
         btn.textContent = "RUN INTEGRATION →";
       }
     }
+
+    function openInfoModal() {
+      document.getElementById("infoModal").classList.add("is-open");
+    }
+
+    function closeInfoModal() {
+      document.getElementById("infoModal").classList.remove("is-open");
+    }
+
+    document.getElementById("infoModal").addEventListener("click", function (e) {
+      if (e.target === this) {
+        closeInfoModal();
+      }
+    });
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") {
+        closeInfoModal();
+      }
+    });
 
     loadOverview();
   </script>
